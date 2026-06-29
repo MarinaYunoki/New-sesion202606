@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f4eee5">
+  <title>わたしの日記</title>
+  <style>
+    :root {
+      --paper: #fbf8f3;
+      --canvas: #eee7dc;
+      --ink: #292723;
+      --muted: #827c73;
+      --line: #ded6ca;
+      --accent: #b15f49;
+      --accent-dark: #8f4735;
+      --shadow: 0 18px 60px rgba(70, 54, 35, 0.12);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 15% 10%, rgba(255,255,255,.8), transparent 30%),
+        var(--canvas);
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+    }
+
+    button, input, textarea { font: inherit; }
+    button { cursor: pointer; }
+
+    .app {
+      width: min(1180px, calc(100% - 40px));
+      min-height: calc(100vh - 48px);
+      margin: 24px auto;
+      display: grid;
+      grid-template-columns: 330px minmax(0, 1fr);
+      overflow: hidden;
+      background: var(--paper);
+      border: 1px solid rgba(117, 101, 80, .15);
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+    }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      padding: 28px 22px;
+      color: #f8f3eb;
+      background: #343b35;
+    }
+
+    .brand { padding: 0 8px 25px; }
+    .brand small {
+      display: block;
+      margin-bottom: 3px;
+      color: #aeb7ae;
+      font-size: 11px;
+      letter-spacing: .22em;
+      text-transform: uppercase;
+    }
+    .brand h1 {
+      margin: 0;
+      font-family: "Yu Mincho", "Hiragino Mincho ProN", serif;
+      font-size: 31px;
+      font-weight: 500;
+      letter-spacing: .15em;
+    }
+
+    .new-button {
+      width: 100%;
+      padding: 13px 16px;
+      border: 0;
+      border-radius: 12px;
+      color: white;
+      background: var(--accent);
+      font-weight: 700;
+      box-shadow: 0 6px 18px rgba(177, 95, 73, .25);
+      transition: transform .18s, background .18s;
+    }
+    .new-button:hover { background: #c06b53; transform: translateY(-1px); }
+
+    .api-settings {
+      margin-top: 14px;
+      padding: 14px;
+      border: 1px solid rgba(255,255,255,.11);
+      border-radius: 12px;
+      background: rgba(255,255,255,.045);
+    }
+    .api-settings label {
+      display: block;
+      margin-bottom: 8px;
+      color: #c8cec8;
+      font-size: 12px;
+    }
+    .api-key-row { display: flex; gap: 6px; }
+    #apiKey {
+      min-width: 0;
+      flex: 1;
+      padding: 9px 10px;
+      border: 1px solid #626b64;
+      border-radius: 8px;
+      outline: 0;
+      color: #f8f3eb;
+      background: #29302b;
+      font-size: 12px;
+    }
+    #apiKey:focus { border-color: #d58269; }
+    .key-save {
+      padding: 8px 10px;
+      border: 0;
+      border-radius: 8px;
+      color: #343b35;
+      background: #d7ddd7;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .key-delete {
+      padding: 8px 10px;
+      border: 1px solid #777f79;
+      border-radius: 8px;
+      color: #d7ddd7;
+      background: transparent;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .key-delete:hover { border-color: #d58269; color: #f0b4a4; }
+    .key-note {
+      margin: 8px 0 0;
+      color: #909a92;
+      font-size: 10px;
+      line-height: 1.55;
+    }
+    .usage-counter {
+      margin: 13px 0 0;
+      padding: 10px 12px;
+      border: 1px solid rgba(213,130,105,.45);
+      border-radius: 9px;
+      color: #f5ddd5;
+      background: rgba(177,95,73,.14);
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+    }
+    .usage-counter.limit { color: white; background: rgba(177,95,73,.5); }
+
+    .list-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 29px 7px 10px;
+      color: #aeb7ae;
+      font-size: 12px;
+      letter-spacing: .08em;
+    }
+
+    .entry-list {
+      min-height: 0;
+      margin: 0 -7px;
+      padding: 0 7px;
+      overflow: auto;
+      list-style: none;
+      scrollbar-width: thin;
+      scrollbar-color: #5c655e transparent;
+    }
+
+    .entry-card {
+      width: 100%;
+      margin-bottom: 7px;
+      padding: 14px 15px;
+      border: 0;
+      border-left: 3px solid transparent;
+      border-radius: 9px;
+      color: inherit;
+      background: transparent;
+      text-align: left;
+      transition: background .18s;
+    }
+    .entry-card:hover { background: rgba(255,255,255,.06); }
+    .entry-card.active { border-left-color: #d58269; background: rgba(255,255,255,.1); }
+    .entry-date { color: #c8cec8; font-size: 11px; }
+    .entry-title {
+      margin-top: 5px;
+      overflow: hidden;
+      font-family: "Yu Mincho", "Hiragino Mincho ProN", serif;
+      font-size: 17px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .entry-preview {
+      margin-top: 5px;
+      overflow: hidden;
+      color: #9fa8a1;
+      font-size: 12px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .empty-list { padding: 30px 12px; color: #98a098; font-size: 13px; text-align: center; }
+
+    .editor {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      padding: 38px clamp(25px, 6vw, 76px) 30px;
+    }
+
+    .editor-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: center;
+      padding-bottom: 22px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .today {
+      color: var(--muted);
+      font-family: "Yu Mincho", "Hiragino Mincho ProN", serif;
+      font-size: 14px;
+      letter-spacing: .08em;
+    }
+
+    .actions { display: flex; gap: 9px; }
+    .action {
+      padding: 9px 15px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      color: #5e5952;
+      background: transparent;
+      transition: background .18s, border-color .18s;
+    }
+    .action:hover { background: #f1ebe2; }
+    .action.delete:hover { border-color: #cf9b8d; color: var(--accent-dark); }
+    .action:disabled { cursor: not-allowed; opacity: .35; }
+
+    .fields { flex: 1; display: flex; flex-direction: column; padding-top: 38px; }
+    #content::placeholder { color: #c3bbb0; }
+    #content {
+      flex: 1;
+      width: 100%;
+      min-height: 420px;
+      padding: 10px 0 24px;
+      resize: none;
+      border: 0;
+      outline: 0;
+      color: #48443f;
+      background: transparent;
+      font-family: "Yu Mincho", "Hiragino Mincho ProN", serif;
+      font-size: 17px;
+      line-height: 2;
+    }
+
+    .ai-panel {
+      margin: 0 0 24px;
+      padding: 17px 18px;
+      border: 1px solid #e0d4c5;
+      border-radius: 14px;
+      background: #f5eee5;
+    }
+    .ai-panel-header {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: center;
+    }
+    .ai-label {
+      color: #796d61;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .08em;
+    }
+    .ai-button {
+      padding: 9px 13px;
+      border: 1px solid #c99d8e;
+      border-radius: 9px;
+      color: var(--accent-dark);
+      background: #fffaf4;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .ai-button:hover { background: white; }
+    .ai-button:disabled { cursor: wait; opacity: .55; }
+    .ai-button.limit-reached:disabled { cursor: not-allowed; color: #8c8883; border-color: #ccc5bc; background: #ddd8d2; }
+    .ai-comment {
+      margin: 13px 0 0;
+      color: #514b45;
+      font-family: "Yu Mincho", "Hiragino Mincho ProN", serif;
+      font-size: 14px;
+      line-height: 1.8;
+      white-space: pre-wrap;
+    }
+    .ai-comment.empty { color: #a79d92; }
+    .ai-error {
+      display: none;
+      margin: 11px 0 0;
+      padding: 10px 12px;
+      border-radius: 8px;
+      color: #8b352d;
+      background: #f7ddd7;
+      font-size: 12px;
+      line-height: 1.6;
+    }
+    .ai-error.show { display: block; }
+
+    .editor-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding-top: 18px;
+      border-top: 1px solid var(--line);
+    }
+    .status { color: var(--muted); font-size: 12px; }
+    .save-button {
+      min-width: 112px;
+      padding: 12px 20px;
+      border: 0;
+      border-radius: 10px;
+      color: white;
+      background: var(--accent);
+      font-weight: 700;
+      transition: background .18s, transform .18s;
+    }
+    .save-button:hover { background: var(--accent-dark); transform: translateY(-1px); }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 30px;
+      z-index: 3;
+      padding: 11px 20px;
+      border-radius: 99px;
+      color: white;
+      background: rgba(41,39,35,.92);
+      font-size: 13px;
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, 12px);
+      transition: .22s;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    @media (max-width: 720px) {
+      .app { width: 100%; min-height: 100vh; margin: 0; grid-template-columns: 1fr; border: 0; border-radius: 0; }
+      .sidebar { min-height: auto; padding: 20px; }
+      .brand { padding-bottom: 17px; }
+      .brand h1 { font-size: 25px; }
+      .list-header { margin-top: 20px; }
+      .entry-list { max-height: 190px; }
+      .editor { min-height: 640px; padding: 25px 22px; }
+      .editor-top { align-items: flex-start; }
+      .actions { gap: 6px; }
+      .action { padding: 8px 10px; }
+      .fields { padding-top: 26px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <aside class="sidebar">
+      <header class="brand">
+        <small>My private journal</small>
+        <h1>日記</h1>
+      </header>
+      <button class="new-button" id="newButton" type="button">＋ 新しい日記を書く</button>
+      <div class="api-settings">
+        <label for="apiKey">Gemini APIキー</label>
+        <div class="api-key-row">
+          <input id="apiKey" type="password" autocomplete="off" placeholder="AIza..." aria-label="Gemini APIキー">
+          <button class="key-save" id="saveKeyButton" type="button">保存</button>
+          <button class="key-delete" id="deleteKeyButton" type="button">APIキーを削除</button>
+        </div>
+        <p class="key-note">このタブのsessionStorageだけに保存され、タブを閉じると消去されます。AI生成は15秒間隔・1日20回までです。</p>
+        <p class="usage-counter" id="usageCounter" aria-live="polite">本日のAI使用回数: 0 / 20回</p>
+      </div>
+      <div class="list-header">
+        <span>これまでの日記</span>
+        <span id="entryCount">0件</span>
+      </div>
+      <ul class="entry-list" id="entryList"></ul>
+    </aside>
+
+    <section class="editor">
+      <header class="editor-top">
+        <div class="today" id="todayLabel"></div>
+        <div class="actions">
+          <button class="action" id="clearButton" type="button">元に戻す</button>
+          <button class="action delete" id="deleteButton" type="button">削除</button>
+        </div>
+      </header>
+
+      <div class="fields">
+        <textarea id="content" maxlength="10000" placeholder="心に浮かんだことを、自由に書いてください。" aria-label="日記の本文"></textarea>
+        <section class="ai-panel" aria-labelledby="aiLabel">
+          <div class="ai-panel-header">
+            <span class="ai-label" id="aiLabel">GEMINIからのコメント</span>
+            <button class="ai-button" id="generateButton" type="button" hidden>他のコメントも見てみますか？</button>
+          </div>
+          <p class="ai-comment empty" id="aiComment">まだコメントはありません。</p>
+          <p class="ai-error" id="aiError" role="alert"></p>
+        </section>
+      </div>
+
+      <footer class="editor-footer">
+        <span class="status" id="status">新しい日記</span>
+        <button class="save-button" id="saveButton" type="button">保存する</button>
+      </footer>
+    </section>
+  </main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      const DIARY_STORAGE_PREFIX = 'yohaku-diaries-';
+      const API_KEY_STORAGE_KEY = 'yohaku-gemini-api-key';
+      const USAGE_STORAGE_PREFIX = 'yohaku-gemini-usage-';
+      const GEMINI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
+      const MIN_REQUEST_INTERVAL_MS = 15000;
+      const DAILY_REQUEST_LIMIT = 20;
+      const REQUEST_TIMEOUT_MS = 30000;
+      const $ = (id) => document.getElementById(id);
+      const els = {
+        list: $('entryList'), count: $('entryCount'), content: $('content'), status: $('status'),
+        today: $('todayLabel'), save: $('saveButton'), remove: $('deleteButton'),
+        clear: $('clearButton'), create: $('newButton'), toast: $('toast'),
+        apiKey: $('apiKey'), saveKey: $('saveKeyButton'), deleteKey: $('deleteKeyButton'),
+        generate: $('generateButton'),
+        aiComment: $('aiComment'), aiError: $('aiError'), usageCounter: $('usageCounter')
+      };
+      let entries = [];
+      let activeOwnerId = null;
+      let isGenerating = false;
+      let selectedCreatedAt = null;
+      let currentAiComment = '';
+      let cleanSnapshot = '';
+      let toastTimer;
+
+      function loadEntries() {
+        if (!activeOwnerId) return [];
+        try {
+          const value = JSON.parse(localStorage.getItem(DIARY_STORAGE_PREFIX + activeOwnerId) || '[]');
+          if (!Array.isArray(value)) return [];
+          return value.filter((entry) =>
+            entry && typeof entry.createdAt === 'string' &&
+            typeof entry.updatedAt === 'string' && typeof entry.content === 'string'
+          ).map((entry) => ({
+            createdAt: entry.createdAt,
+            updatedAt: entry.updatedAt,
+            content: entry.content,
+            aiComment: typeof entry.aiComment === 'string' ? entry.aiComment : ''
+          }));
+        } catch { return []; }
+      }
+
+      function persist() {
+        if (!activeOwnerId) return;
+        localStorage.setItem(DIARY_STORAGE_PREFIX + activeOwnerId, JSON.stringify(entries));
+      }
+
+      function snapshot() {
+        return JSON.stringify([els.content.value, currentAiComment]);
+      }
+
+      function isDirty() { return snapshot() !== cleanSnapshot; }
+
+      function formatDate(value, long = false) {
+        const date = new Date(value);
+        return new Intl.DateTimeFormat('ja-JP', long
+          ? { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }
+          : { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }
+        ).format(date);
+      }
+
+      function escapeHTML(value) {
+        return value.replace(/[&<>'"]/g, (char) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+        })[char]);
+      }
+
+      function renderList() {
+        const sorted = [...entries].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+        els.count.textContent = `${entries.length}件`;
+        if (!sorted.length) {
+          els.list.innerHTML = '<li class="empty-list">まだ日記はありません。<br>最初の一日を書いてみましょう。</li>';
+          return;
+        }
+        els.list.innerHTML = sorted.map((entry) => `
+          <li><button class="entry-card ${entry.createdAt === selectedCreatedAt ? 'active' : ''}" data-created-at="${entry.createdAt}" type="button">
+            <div class="entry-date">更新 ${escapeHTML(formatDate(entry.updatedAt))}</div>
+            <div class="entry-title">${escapeHTML(entry.content.replace(/\s+/g, ' ').trim().slice(0, 32) || '空の日記')}</div>
+            <div class="entry-preview">作成 ${escapeHTML(formatDate(entry.createdAt))}</div>
+          </button></li>`).join('');
+      }
+
+      function syncStatus() {
+        const words = els.content.value.length;
+        const base = !activeOwnerId ? 'APIキーを設定してください' : (selectedCreatedAt ? '編集中' : '新しい日記');
+        els.status.textContent = `${base} ・ ${words.toLocaleString('ja-JP')}文字${isDirty() ? ' ・ 未保存' : ''}`;
+      }
+
+      function setForm(entry = null) {
+        selectedCreatedAt = entry ? entry.createdAt : null;
+        els.content.value = entry ? entry.content : '';
+        setAiComment(entry ? entry.aiComment : '');
+        showAiError('');
+        els.generate.hidden = !entry;
+        els.remove.disabled = !activeOwnerId || !entry;
+        els.clear.disabled = !activeOwnerId || (!entry && !els.content.value);
+        cleanSnapshot = snapshot();
+        syncStatus();
+        renderList();
+      }
+
+      function confirmDiscard() {
+        return !isDirty() || confirm('まだ保存していない変更があります。破棄してもよいですか？');
+      }
+
+      function selectEntry(createdAt) {
+        if (isGenerating) return;
+        if (createdAt === selectedCreatedAt || !confirmDiscard()) return;
+        const entry = entries.find((item) => item.createdAt === createdAt);
+        if (entry) setForm(entry);
+      }
+
+      function newEntry() {
+        if (!activeOwnerId || isGenerating) return;
+        if (!confirmDiscard()) return;
+        setForm();
+        els.content.focus();
+      }
+
+      function commitEntry(content, aiComment) {
+        setAiComment(aiComment);
+        const now = new Date().toISOString();
+        if (selectedCreatedAt) {
+          const index = entries.findIndex((entry) => entry.createdAt === selectedCreatedAt);
+          entries[index] = {
+            createdAt: entries[index].createdAt,
+            updatedAt: now,
+            content,
+            aiComment: currentAiComment
+          };
+        } else {
+          selectedCreatedAt = now;
+          entries.push({ createdAt: now, updatedAt: now, content, aiComment: currentAiComment });
+        }
+        persist();
+        cleanSnapshot = snapshot();
+        els.remove.disabled = false;
+        els.generate.hidden = false;
+        syncStatus();
+        renderList();
+      }
+
+      async function saveEntry() {
+        if (isGenerating) return;
+        if (!activeOwnerId) {
+          showToast('先にGemini APIキーを保存してください');
+          return;
+        }
+        const content = els.content.value.trim();
+        if (!content) {
+          showToast('本文を入力してください');
+          els.content.focus();
+          return;
+        }
+        const apiKey = els.apiKey.value.trim();
+        if (!apiKey || apiKey !== sessionStorage.getItem(API_KEY_STORAGE_KEY)) {
+          showAiError('APIキーを変更した場合は「保存」を押して、専用の日記へ切り替えてください。');
+          return;
+        }
+
+        showAiError('');
+        const localLimitMessage = checkLocalLimit();
+        if (localLimitMessage) {
+          showAiError(localLimitMessage);
+          commitEntry(content, currentAiComment);
+          showToast('本文を保存しました（AIコメントは更新されていません）');
+          return;
+        }
+
+        isGenerating = true;
+        refreshUsageUI();
+        els.save.textContent = 'AIコメント生成中...';
+        try {
+          const comment = await requestAiComment(apiKey, content);
+          commitEntry(content, comment);
+          showToast('AIコメントと日記を保存しました');
+        } catch (error) {
+          showAiError(aiErrorMessage(error));
+          commitEntry(content, currentAiComment);
+          showToast('本文を保存しました（AIコメント生成は失敗しました）');
+        } finally {
+          isGenerating = false;
+          els.save.textContent = '保存する';
+          refreshUsageUI();
+        }
+      }
+
+      function deleteEntry() {
+        if (isGenerating) return;
+        if (!selectedCreatedAt || !confirm('この日記を削除します。元に戻せません。よろしいですか？')) return;
+        entries = entries.filter((entry) => entry.createdAt !== selectedCreatedAt);
+        persist();
+        setForm();
+        showToast('日記を削除しました');
+      }
+
+      function restoreEntry() {
+        if (isGenerating) return;
+        if (selectedCreatedAt) {
+          const entry = entries.find((item) => item.createdAt === selectedCreatedAt);
+          if (entry) setForm(entry);
+        } else {
+          setForm();
+        }
+      }
+
+      function showToast(message) {
+        clearTimeout(toastTimer);
+        els.toast.textContent = message;
+        els.toast.classList.add('show');
+        toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2200);
+      }
+
+      function setAiComment(comment) {
+        currentAiComment = comment || '';
+        els.aiComment.textContent = currentAiComment || 'まだコメントはありません。';
+        els.aiComment.classList.toggle('empty', !currentAiComment);
+      }
+
+      function showAiError(message) {
+        els.aiError.textContent = message || '';
+        els.aiError.classList.toggle('show', Boolean(message));
+      }
+
+      async function fingerprintApiKey(apiKey) {
+        if (!window.crypto || !window.crypto.subtle) {
+          throw new Error('このブラウザでは安全なキー識別機能を利用できません。HTTPSまたはlocalhostで開いてください。');
+        }
+        const bytes = new TextEncoder().encode(apiKey);
+        const digest = await window.crypto.subtle.digest('SHA-256', bytes);
+        return Array.from(new Uint8Array(digest))
+          .map((byte) => byte.toString(16).padStart(2, '0'))
+          .join('');
+      }
+
+      function setDiaryAvailability(enabled) {
+        els.content.disabled = !enabled;
+        els.create.disabled = !enabled;
+        els.save.disabled = !enabled || isGenerating;
+        els.remove.disabled = !enabled || !selectedCreatedAt;
+        els.clear.disabled = !enabled || !isDirty();
+      }
+
+      async function activateApiKey(apiKey, notify = true) {
+        const ownerId = await fingerprintApiKey(apiKey);
+        sessionStorage.setItem(API_KEY_STORAGE_KEY, apiKey);
+        activeOwnerId = ownerId;
+        entries = loadEntries();
+        setDiaryAvailability(true);
+        const latest = entries.length
+          ? [...entries].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
+          : null;
+        setForm(latest);
+        refreshUsageUI();
+        if (notify) showToast('APIキー専用の日記を読み込みました');
+      }
+
+      function deactivateApiKey() {
+        sessionStorage.removeItem(API_KEY_STORAGE_KEY);
+        activeOwnerId = null;
+        entries = [];
+        setForm();
+        setDiaryAvailability(false);
+        refreshUsageUI();
+      }
+
+      function usageDate() {
+        const now = new Date();
+        const offset = now.getTimezoneOffset() * 60000;
+        return new Date(now.getTime() - offset).toISOString().slice(0, 10);
+      }
+
+      function getUsage() {
+        if (!activeOwnerId) return { date: usageDate(), count: 0, lastRequestAt: 0 };
+        const storageKey = USAGE_STORAGE_PREFIX + activeOwnerId;
+        try {
+          const usage = JSON.parse(localStorage.getItem(storageKey) || '{}');
+          if (usage.date === usageDate()) {
+            return { date: usage.date, count: Number(usage.count) || 0, lastRequestAt: Number(usage.lastRequestAt) || 0 };
+          }
+        } catch {}
+        const resetUsage = { date: usageDate(), count: 0, lastRequestAt: 0 };
+        localStorage.setItem(storageKey, JSON.stringify(resetUsage));
+        return resetUsage;
+      }
+
+      function refreshUsageUI() {
+        const usage = getUsage();
+        const limitReached = usage.count >= DAILY_REQUEST_LIMIT;
+        els.usageCounter.textContent = `本日のAI使用回数: ${usage.count} / ${DAILY_REQUEST_LIMIT}回`;
+        els.usageCounter.classList.toggle('limit', limitReached);
+        els.generate.classList.toggle('limit-reached', limitReached);
+        els.generate.disabled = !activeOwnerId || isGenerating || limitReached;
+        if (limitReached && !isGenerating) els.generate.textContent = '本日の上限に達しました';
+        else if (!isGenerating) els.generate.textContent = '他のコメントも見てみますか？';
+        els.save.disabled = !activeOwnerId || isGenerating;
+        els.content.disabled = !activeOwnerId || isGenerating;
+        els.create.disabled = !activeOwnerId || isGenerating;
+        els.remove.disabled = !activeOwnerId || isGenerating || !selectedCreatedAt;
+        els.clear.disabled = !activeOwnerId || isGenerating || !isDirty();
+        els.apiKey.disabled = isGenerating;
+        els.saveKey.disabled = isGenerating;
+        els.deleteKey.disabled = isGenerating;
+      }
+
+      function checkLocalLimit() {
+        const usage = getUsage();
+        if (usage.count >= DAILY_REQUEST_LIMIT) {
+          return 'このブラウザで設定した1日の上限（20回）に達しました。明日、再度お試しください。';
+        }
+        const waitMs = MIN_REQUEST_INTERVAL_MS - (Date.now() - usage.lastRequestAt);
+        if (waitMs > 0) {
+          return `連続送信を防ぐため、あと${Math.ceil(waitMs / 1000)}秒お待ちください。`;
+        }
+        return '';
+      }
+
+      function recordRequest() {
+        const usage = getUsage();
+        usage.count += 1;
+        usage.lastRequestAt = Date.now();
+        localStorage.setItem(USAGE_STORAGE_PREFIX + activeOwnerId, JSON.stringify(usage));
+        refreshUsageUI();
+      }
+
+      async function saveApiKey() {
+        if (isGenerating) return;
+        const key = els.apiKey.value.trim();
+        if (!key) {
+          deactivateApiKey();
+          showToast('APIキーを削除しました');
+          return;
+        }
+        if (!confirmDiscard()) return;
+        els.saveKey.disabled = true;
+        try {
+          await activateApiKey(key);
+        } catch (error) {
+          showAiError(error.message);
+          showToast('APIキーを設定できませんでした');
+        } finally {
+          els.saveKey.disabled = false;
+        }
+      }
+
+      function deleteApiKey() {
+        if (isGenerating) return;
+        els.apiKey.value = '';
+        deactivateApiKey();
+        showAiError('');
+        showToast('APIキーを削除しました');
+        els.apiKey.focus();
+      }
+
+      async function requestAiComment(apiKey, content) {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+        try {
+          const diaryExcerpt = Array.from(content).slice(0, 500).join('');
+          recordRequest();
+          const response = await fetch(GEMINI_ENDPOINT, {
+            method: 'POST',
+            signal: controller.signal,
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': apiKey
+            },
+            body: JSON.stringify({
+              system_instruction: {
+                parts: [{ text: '以下の日記に対して、100文字以内で親しみやすいコメントを1つだけ返してください。' }]
+              },
+              contents: [{
+                role: 'user',
+                parts: [{ text: diaryExcerpt }]
+              }],
+              generationConfig: {
+                temperature: 0.8,
+                maxOutputTokens: 128,
+                thinkingConfig: { thinkingBudget: 0 }
+              }
+            })
+          });
+          const data = await response.json().catch(() => ({}));
+          if (response.status === 429) {
+            throw new Error('RATE_LIMIT');
+          }
+          if (!response.ok) {
+            throw new Error(data.error && data.error.message
+              ? data.error.message
+              : `APIエラー（${response.status}）`);
+          }
+          const parts = data.candidates && data.candidates[0] &&
+            data.candidates[0].content && data.candidates[0].content.parts;
+          const comment = Array.isArray(parts)
+            ? parts.map((part) => part.text || '').join('').trim()
+            : '';
+          if (!comment) throw new Error('コメントを取得できませんでした');
+          return Array.from(comment).slice(0, 100).join('');
+        } finally {
+          clearTimeout(timeoutId);
+        }
+      }
+
+      function aiErrorMessage(error) {
+        if (error.message === 'RATE_LIMIT') {
+          return '無料枠の制限に達しました。少し時間を置いてから再度お試しください。';
+        }
+        if (error.name === 'AbortError') {
+          return '通信がタイムアウトしました。接続を確認して再度お試しください。';
+        }
+        if (error instanceof TypeError) {
+          return 'Gemini APIに接続できませんでした。ネットワーク接続を確認してください。';
+        }
+        return `AIコメントを生成できませんでした。${error.message}`;
+      }
+
+      async function regenerateAiComment() {
+        if (isGenerating || !selectedCreatedAt) return;
+        const apiKey = els.apiKey.value.trim();
+        if (!apiKey || apiKey !== sessionStorage.getItem(API_KEY_STORAGE_KEY)) {
+          showAiError('APIキーを変更した場合は「保存」を押して、専用の日記へ切り替えてください。');
+          return;
+        }
+        const index = entries.findIndex((entry) => entry.createdAt === selectedCreatedAt);
+        if (index < 0) return;
+        const localLimitMessage = checkLocalLimit();
+        if (localLimitMessage) {
+          showAiError(localLimitMessage);
+          return;
+        }
+
+        showAiError('');
+        isGenerating = true;
+        refreshUsageUI();
+        els.generate.textContent = '生成中…';
+        try {
+          const comment = await requestAiComment(apiKey, entries[index].content);
+          const now = new Date().toISOString();
+          entries[index] = { ...entries[index], updatedAt: now, aiComment: comment };
+          persist();
+          setAiComment(comment);
+          cleanSnapshot = JSON.stringify([entries[index].content, comment]);
+          syncStatus();
+          renderList();
+          showToast('新しいAIコメントを上書き保存しました');
+        } catch (error) {
+          showAiError(aiErrorMessage(error));
+          showToast('AIコメントの再生成に失敗しました');
+        } finally {
+          isGenerating = false;
+          refreshUsageUI();
+        }
+      }
+
+      els.list.addEventListener('click', (event) => {
+        const card = event.target.closest('[data-created-at]');
+        if (card) selectEntry(card.dataset.createdAt);
+      });
+      els.content.addEventListener('input', () => {
+        els.clear.disabled = !isDirty();
+        syncStatus();
+      });
+      els.create.addEventListener('click', newEntry);
+      els.save.addEventListener('click', saveEntry);
+      els.remove.addEventListener('click', deleteEntry);
+      els.clear.addEventListener('click', restoreEntry);
+      els.saveKey.addEventListener('click', saveApiKey);
+      els.deleteKey.addEventListener('click', deleteApiKey);
+      els.apiKey.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') saveApiKey();
+      });
+      els.generate.addEventListener('click', regenerateAiComment);
+      document.addEventListener('keydown', (event) => {
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+          event.preventDefault();
+          saveEntry();
+        }
+      });
+      window.addEventListener('beforeunload', (event) => {
+        if (isDirty()) { event.preventDefault(); event.returnValue = ''; }
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) refreshUsageUI();
+      });
+
+      async function initialize() {
+        els.today.textContent = formatDate(new Date().toISOString(), true);
+        const savedApiKey = sessionStorage.getItem(API_KEY_STORAGE_KEY) || '';
+        els.apiKey.value = savedApiKey;
+        if (!savedApiKey) {
+          deactivateApiKey();
+          return;
+        }
+        try {
+          await activateApiKey(savedApiKey, false);
+        } catch (error) {
+          deactivateApiKey();
+          showAiError(error.message);
+        }
+      }
+
+      setInterval(refreshUsageUI, 60000);
+      initialize();
+    })();
+  </script>
+</body>
+</html>
